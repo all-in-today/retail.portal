@@ -1,6 +1,6 @@
 # ALL IN Retail Portal
 
-櫃位人員每日早班盤點入口。送出後寫入營運試算表 `[retail]` 分頁，`Bender` 第 11–14 列自動彙總五店庫存。
+櫃位人員每日早班盤點入口。送出後寫入營運試算表 `[retail]` 分頁，`Bender` 第 11–14 列自動彙總各店庫存。
 
 ## 架構
 
@@ -8,7 +8,7 @@
 |---|---|
 | 前端 | `index.html`（GitHub Pages 靜態頁，手機優先） |
 | API | `apps-script/Code.gs`（綁定試算表的 Apps Script 網頁應用程式） |
-| 資料 | `[retail]` 五店區塊（信義／天母／竹北／中港／大安）、`retail_log` 送出明細 |
+| 資料 | `[retail]` 六店區塊（信義／天母／竹北／中港／大安／CS復興）、`retail_log` 送出明細 |
 
 ## 盤點邏輯
 
@@ -34,3 +34,16 @@
 ## Bender 對應
 
 `Bender!D11:I14` 以 `SUMIFS` 依「系列＋商品」加總 `[retail]` J 欄（合計），全食飲舊＋新合併計算。
+
+## 櫃位對照
+
+| portal | `[retail]` 區塊 | 週分頁區塊 | Bender 上傳狀態 |
+|---|---|---|---|
+| 信義 | 信義 | 新光A4 | L11 |
+| 天母 | 天母 | 大葉 | L12 |
+| 竹北 | 竹北 | 竹北 | L13 |
+| 中港 | 中港 | 台中 | L14 |
+| 大安 | 大安 | 大安 | L15 |
+| CS復興 | CS復興（第 131 列起） | city super | L16 |
+
+新增櫃位：`[retail]` 複製區塊（A 欄店名＋下一列「系列」）→ `Code.gs` 的 `STORES`、`CAL_STORE` → `index.html` 的 `STORES` → Bender L/M 欄上傳狀態 → 重新部署 Apps Script。
