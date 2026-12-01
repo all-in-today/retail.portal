@@ -79,6 +79,23 @@ input[type=text],input[type=date],input[type=password]{width:100%;height:44px;bo
 .sum th{font-weight:500;color:var(--mute);font-size:12px}
 .sum tr.old td{background:var(--old)}
 .sum tr.low td{color:var(--warn)}
+.seg6{grid-template-columns:repeat(3,1fr)}
+@media(min-width:520px){.seg6{grid-template-columns:repeat(6,1fr)}}
+.field{margin-top:14px}
+.field input{width:100%;height:44px;border:1px solid var(--line);border-radius:8px;background:#fff;padding:0 12px;font:inherit;color:var(--ink)}
+.photo{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;min-height:120px;border:1px dashed #CFC5B4;border-radius:10px;background:#fff;color:var(--mute);font-size:13px;cursor:pointer;overflow:hidden;position:relative}
+.photo img{max-width:100%;max-height:260px;display:block}
+.photo input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.exp-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.exp-item:last-child{border-bottom:0}
+.exp-item .v{font-weight:500}
+.exp-item .s{font-size:12px;color:var(--mute)}
+.exp-item .a{text-align:right;font-weight:500}
+.exp-item a{color:var(--accent);font-size:12px;text-align:right}
+.badge{display:inline-block;font-size:11px;padding:1px 6px;border-radius:4px;background:#E5EBDF;color:var(--ok);margin-left:6px}
+.monthsel{display:flex;gap:6px}
+.monthsel button{border:1px solid var(--line);background:var(--paper);border-radius:6px;height:30px;padding:0 10px;font:inherit;font-size:12px;color:var(--ink);cursor:pointer}
+.monthsel button.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
 .hidden{display:none!important}
 .lock{max-width:320px;margin:15vh auto 0;text-align:center}
 .lock input{text-align:center;letter-spacing:.4em;margin:16px 0}
@@ -88,8 +105,8 @@ input[type=text],input[type=date],input[type=password]{width:100%;height:44px;bo
 <div class="wrap">
   <header>
     <div class="brand">ALL IN · RETAIL</div>
-    <h1>櫃位庫存</h1>
-    <div class="sub">早班盤點前一日晚班庫存，同步至營運端補貨表。</div>
+    <h1 id="title">櫃位庫存</h1>
+    <div class="sub" id="subtitle">早班盤點前一日晚班庫存，同步至營運端補貨表。</div>
   </header>
 
   <div id="lock" class="lock hidden">
@@ -103,7 +120,11 @@ input[type=text],input[type=date],input[type=password]{width:100%;height:44px;bo
     <div id="msg"></div>
     <section class="card">
       <div class="label">櫃位</div>
-      <div class="seg" id="stores"></div>
+      <div class="seg seg6" id="stores"></div>
+      <div class="modes">
+        <button class="mode" data-m="count"><b>庫存盤點</b><span>早班盤點櫃位與倉庫庫存</span></button>
+        <button class="mode" data-m="expense"><b>代墊發票</b><span>拍照上傳代墊的發票</span></button>
+      </div>
       <div class="row2 hidden" id="who">
         <div>
           <div class="label" id="dateLabel">日期</div>
@@ -117,6 +138,7 @@ input[type=text],input[type=date],input[type=password]{width:100%;height:44px;bo
       <div class="hint" id="dateHint"></div>
     </section>
     <div id="form"></div>
+    <div id="exp" class="hidden"></div>
   </div>
 </div>
 
@@ -138,11 +160,13 @@ input[type=text],input[type=date],input[type=password]{width:100%;height:44px;bo
 <script>
 (function(){
 const API=(window.PORTAL_CONFIG||{}).API_URL||'';
+const EXP_API=(window.PORTAL_CONFIG||{}).EXPENSE_API_URL||'';
 const STORES=['信義','天母','竹北','中港','大安','CS復興'];
 // 已下架品項：不顯示於盤點（試算表列保留，送出時以空白計）
 const HIDDEN=['小全頭|黃豆'];
 const MODE={
-  count:{name:'庫存盤點',staff:'盤點人',date:'盤點日期',a:'shelf',b:'wh',ha:'櫃位',hb:'倉庫'}
+  count:{name:'庫存盤點',staff:'盤點人',date:'盤點日期',a:'shelf',b:'wh',ha:'櫃位',hb:'倉庫'},
+  expense:{name:'代墊發票'}
 };
 const $=s=>document.querySelector(s);
 const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
@@ -179,27 +203,49 @@ function boot(){
   document.querySelectorAll('.mode').forEach(b=>b.onclick=()=>pickMode(b.dataset.m));
   $('#staff').value=ls.get('portal_staff')||'';
   $('#staff').oninput=()=>ls.set('portal_staff',$('#staff').value);
+  const lm=ls.get('portal_mode');S.mode=(lm==='expense'&&EXP_API)?'expense':'count';
+  if(!EXP_API)document.querySelector('.mode[data-m="expense"]').disabled=true;
+  syncModeUI();
   const last=ls.get('portal_store');if(last&&STORES.includes(last))pickStore(last);
+  else if(S.mode==='expense')$('#exp').innerHTML='<div class="card" style="color:var(--mute)">請先選擇櫃位。</div>';
 }
 
 async function pickStore(s){
   S.store=s;S.data=null;ls.set('portal_store',s);
   [...$('#stores').children].forEach(b=>b.classList.toggle('on',b.dataset.s===s));
+  if(S.mode==='expense'){renderExpense();return}
   document.querySelectorAll('.mode').forEach(b=>b.disabled=true);
+  $('#who').classList.add('hidden');
   $('#form').innerHTML='<div class="card" style="color:var(--mute)">讀取 '+s+' 資料中…</div>';msg('');
   try{
     S.data=await apiGet({action:'load',store:s,pin:ls.get('portal_pin')||''});
     S.data.lines=S.data.lines.filter(l=>!HIDDEN.includes(l.series+'|'+l.product));
-    document.querySelectorAll('.mode').forEach(b=>b.disabled=false);
-    pickMode('count',S.mode==='count');
+    document.querySelectorAll('.mode').forEach(b=>b.disabled=(b.dataset.m==='expense'&&!EXP_API));
+    pickMode('count',true);
   }catch(e){
     if(/PIN/.test(e.message)){ls.del('portal_pin');needPin();return}
     $('#form').innerHTML='';msg('讀取失敗：'+e.message,'warn');
   }
 }
 
+function syncModeUI(){
+  const ex=S.mode==='expense';
+  document.querySelectorAll('.mode').forEach(b=>b.classList.toggle('on',b.dataset.m===S.mode));
+  $('#title').textContent=ex?'代墊發票':'櫃位庫存';
+  $('#subtitle').textContent=ex?'櫃位代墊的發票拍照上傳，月初統一核銷。':'早班盤點前一日晚班庫存，同步至營運端補貨表。';
+  ['#dateHint','#form','#bar'].forEach(q=>$(q).classList.toggle('hidden',ex));
+  if(ex)$('#who').classList.add('hidden');
+  $('#exp').classList.toggle('hidden',!ex);
+}
 function pickMode(m,keepDate){
-  S.mode=m;
+  if(m==='expense'){
+    S.mode='expense';ls.set('portal_mode','expense');msg('');syncModeUI();
+    if(S.store)renderExpense();else $('#exp').innerHTML='<div class="card" style="color:var(--mute)">請先選擇櫃位。</div>';
+    return;
+  }
+  const wasExp=S.mode==='expense';
+  S.mode=m;ls.set('portal_mode',m);syncModeUI();
+  if(wasExp){if(S.store)pickStore(S.store);return}
   document.querySelectorAll('.mode').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
   $('#who').classList.remove('hidden');
   $('#dateLabel').textContent=MODE[m].date;$('#staffLabel').textContent=MODE[m].staff;
@@ -308,6 +354,7 @@ $('#reviewBtn').onclick=()=>{
 };
 $('#back').onclick=()=>$('#review').classList.remove('show');
 $('#submit').onclick=async()=>{
+  if(S.mode==='expense'){submitExpense();return}
   const M=MODE[S.mode];
   if($('#date').value!==today()){   // 頁面跨日未重新整理：改為今天並請人員重新確認
     $('#review').classList.remove('show');$('#date').value=today();hint();build();
@@ -325,6 +372,120 @@ $('#submit').onclick=async()=>{
   }catch(e){$('#reviewBody').insertAdjacentHTML('afterbegin','<div class="notice warn">送出失敗：'+e.message+'</div>')}
   $('#submit').textContent='確認送出';$('#submit').disabled=false;
 };
+
+/* ───────── 代墊發票 ───────── */
+const ym=d=>d.slice(0,7);
+const prevMonth=()=>{const t=today();let y=+t.slice(0,4),m=+t.slice(5,7)-1;if(m<1){m=12;y--}return y+'-'+String(m).padStart(2,'0')};
+const money=n=>'$'+Number(n||0).toLocaleString('en-US');
+const esc=x=>String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let X={photo:null,preview:'',month:null,busy:false};
+
+async function expGet(p){const u=new URL(EXP_API);Object.entries(p).forEach(([k,v])=>u.searchParams.set(k,v));const j=await (await fetch(u)).json();if(!j.ok)throw new Error(j.error||'讀取失敗');return j}
+async function expPost(b){const j=await (await fetch(EXP_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(b)})).json();if(!j.ok)throw new Error(j.error||'送出失敗');return j}
+
+/* 照片壓縮：長邊 1600px、JPEG 0.82；無法解碼（如部分 HEIC）則原檔上傳 */
+function readAsDataURL(f){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(r.error);r.readAsDataURL(f)})}
+async function compress(f){
+  try{
+    const url=URL.createObjectURL(f);
+    const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=url});
+    const k=Math.min(1,1600/Math.max(img.naturalWidth,img.naturalHeight));
+    const c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
+    const d=c.toDataURL('image/jpeg',0.82);
+    return {type:'image/jpeg',data:d.split(',')[1],preview:d};
+  }catch(e){
+    const d=await readAsDataURL(f);
+    return {type:f.type||'image/jpeg',data:d.split(',')[1],preview:''};
+  }
+}
+
+function renderExpense(){
+  if(!S.store){$('#exp').innerHTML='<div class="card" style="color:var(--mute)">請先選擇櫃位。</div>';return}
+  X.month=X.month||ym(today());
+  const payer=ls.get('portal_payer')||ls.get('portal_staff')||'';
+  $('#exp').innerHTML=
+  '<section class="card"><div class="label">'+esc(S.store)+'｜新增代墊發票</div>'+
+    '<div class="row2" style="margin-top:0">'+
+      '<div><div class="label">發票日期</div><input type="date" id="xDate" value="'+today()+'" max="'+today()+'"></div>'+
+      '<div><div class="label">代墊人</div><input type="text" id="xPayer" placeholder="姓名" value="'+esc(payer)+'" autocomplete="name"></div>'+
+    '</div>'+
+    '<div class="field"><div class="label">店家</div><input type="text" id="xVendor" placeholder="例如：全聯、五金行" maxlength="60"></div>'+
+    '<div class="field"><div class="label">金額（含稅）</div><input type="text" id="xAmount" inputmode="numeric" pattern="[0-9]*" placeholder="0"></div>'+
+    '<div class="field"><div class="label">發票照片</div><label class="photo" id="xPhoto"><span>點此拍照或選擇照片</span><input type="file" id="xFile" accept="image/*"></label></div>'+
+    '<button class="btn primary" id="xGo" style="width:100%;margin-top:16px">檢查並送出</button>'+
+  '</section>'+
+  '<section class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">'+
+    '<div class="label" style="margin:0">'+esc(S.store)+'｜已上傳</div>'+
+    '<div class="monthsel"><button data-mo="'+prevMonth()+'">上月</button><button data-mo="'+ym(today())+'">本月</button></div>'+
+  '</div><div id="xList" style="color:var(--mute);font-size:13px">讀取中…</div></section>';
+  X.photo=null;X.preview='';
+  $('#xAmount').oninput=e=>{e.target.value=e.target.value.replace(/[^0-9]/g,'')};
+  $('#xPayer').oninput=e=>ls.set('portal_payer',e.target.value);
+  $('#xFile').onchange=async e=>{
+    const f=e.target.files[0];if(!f)return;
+    const box=$('#xPhoto');box.querySelector('span').textContent='處理照片中…';
+    X.photo=await compress(f);X.preview=X.photo.preview;
+    box.querySelector('span').innerHTML=X.preview?'<img src="'+X.preview+'" alt="發票照片">':'已選擇：'+esc(f.name);
+    box.querySelector('span').insertAdjacentHTML('afterend','');
+  };
+  $('#xGo').onclick=reviewExpense;
+  document.querySelectorAll('.monthsel button').forEach(b=>b.onclick=()=>{X.month=b.dataset.mo;loadExpenses()});
+  loadExpenses();
+}
+
+async function loadExpenses(){
+  document.querySelectorAll('.monthsel button').forEach(b=>b.classList.toggle('on',b.dataset.mo===X.month));
+  const box=$('#xList');if(!box)return;box.textContent='讀取中…';
+  try{
+    const r=await expGet({action:'list',store:S.store,month:X.month,pin:ls.get('portal_pin')||''});
+    if(r.store!==S.store||!$('#xList'))return;
+    if(!r.items.length){box.textContent=+X.month.slice(5)+' 月尚無上傳紀錄。';return}
+    const sum=r.items.reduce((a,x)=>a+(+x.amount||0),0);
+    box.innerHTML='<div class="sub" style="margin-bottom:4px">'+(+X.month.slice(5))+' 月共 '+r.items.length+' 筆，合計 '+money(sum)+'</div>'+
+      r.items.map(x=>'<div class="exp-item"><div><span class="v">'+esc(x.vendor)+'</span>'+(x.done?'<span class="badge">已核銷</span>':'')+
+        '<div class="s">'+esc(x.date)+'・'+esc(x.payer)+'・'+esc(x.id)+'</div></div>'+
+        '<div><div class="a">'+money(x.amount)+'</div><a href="'+esc(x.url)+'" target="_blank" rel="noopener">發票照片</a></div></div>').join('');
+  }catch(e){
+    if(/PIN/.test(e.message)){ls.del('portal_pin');needPin();return}
+    box.innerHTML='<span style="color:var(--warn)">讀取失敗：'+esc(e.message)+'</span>';
+  }
+}
+
+function expenseInput(){
+  return {date:$('#xDate').value,payer:$('#xPayer').value.trim(),vendor:$('#xVendor').value.trim(),amount:$('#xAmount').value};
+}
+function reviewExpense(){
+  const v=expenseInput(),errs=[];
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(v.date))errs.push('請選擇發票日期');
+  else if(v.date>today())errs.push('發票日期不能晚於今天');
+  if(!v.vendor)errs.push('請填寫店家');
+  if(!(+v.amount>0))errs.push('請填寫金額');
+  if(!v.payer)errs.push('請填寫代墊人');
+  if(!X.photo)errs.push('請上傳發票照片');
+  let h=errs.length?'<div class="notice warn">'+errs.join('<br>')+'</div>':'';
+  h+='<table class="sum"><tr><td>櫃位</td><td>'+esc(S.store)+'</td></tr><tr><td>發票日期</td><td>'+esc(v.date)+'</td></tr>'+
+     '<tr><td>店家</td><td>'+esc(v.vendor)+'</td></tr><tr><td>金額</td><td>'+(+v.amount>0?money(v.amount):'')+'</td></tr>'+
+     '<tr><td>代墊人</td><td>'+esc(v.payer)+'</td></tr></table>';
+  if(X.preview)h+='<img src="'+X.preview+'" alt="" style="max-width:100%;max-height:220px;margin-top:12px;border-radius:8px">';
+  $('#reviewTitle').textContent='代墊發票｜送出前確認';
+  $('#reviewBody').innerHTML=h;$('#submit').disabled=errs.length>0;$('#review').classList.add('show');
+}
+async function submitExpense(){
+  if(X.busy)return;X.busy=true;
+  const v=expenseInput();
+  $('#submit').disabled=true;$('#submit').textContent='上傳中…';
+  try{
+    const r=await expPost(Object.assign({pin:ls.get('portal_pin')||'',store:S.store,photo:{type:X.photo.type,data:X.photo.data}},v));
+    $('#review').classList.remove('show');
+    msg('已上傳 '+S.store+' 代墊發票 '+r.id+'（'+esc(v.vendor)+' '+money(v.amount)+'）。','ok');
+    X.month=r.month;renderExpense();window.scrollTo({top:0,behavior:'smooth'});
+  }catch(e){
+    if(/PIN/.test(e.message)){ls.del('portal_pin');$('#review').classList.remove('show');needPin()}
+    else $('#reviewBody').insertAdjacentHTML('afterbegin','<div class="notice warn">送出失敗：'+esc(e.message)+'</div>');
+  }
+  $('#submit').textContent='確認送出';$('#submit').disabled=false;X.busy=false;
+}
 
 /* start */
 if(!API){$('#main').classList.remove('hidden');msg('尚未設定 API_URL（config.js）。','warn');return}

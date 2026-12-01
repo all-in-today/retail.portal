@@ -47,3 +47,25 @@
 | CS復興 | CS復興（第 131 列起） | city super | L16 |
 
 新增櫃位：`[retail]` 複製區塊（A 欄店名＋下一列「系列」）→ `Code.gs` 的 `STORES`、`CAL_STORE` → `index.html` 的 `STORES` → Bender L/M 欄上傳狀態 → 重新部署 Apps Script。
+
+## 櫃位代墊發票（2026-12-01）
+
+櫃位夥伴代墊的發票拍照上傳，月初一次核銷上月。portal 上「代墊發票」與「庫存盤點」並列，共用櫃位選擇與 PIN。
+
+| 層 | 說明 |
+|---|---|
+| 前端 | `index.html` 的「代墊發票」畫面：發票日期、店家、金額、代墊人、照片（手動填寫，不讀圖）；照片在手機端壓縮為長邊 1600px JPEG |
+| API | `apps-script/Expense.gs`，**另一支** Apps Script，綁定試算表「櫃位代墊對帳」`1RMIiRfhn5ymIW1JuSo0vyDLxqZ3MnF8YdUBccotXudI`；網址填入 `config.js` 的 `EXPENSE_API_URL` |
+| 照片 | Shared Drive「ALL IN 行政系統 / 櫃位代墊發票 / YYYY / MM月 / 櫃位」，檔名 `日期_櫃位_店家_金額_代墊人_編號.jpg` |
+| 對帳表 | 一個月一個分頁（`YYYY-MM`，依發票日期）；上方各櫃位總覽（筆數／金額／已核銷／未核銷），下方依櫃位分區塊明細；`log` 分頁保留每次上傳 |
+
+部署（試算表 → 擴充功能 → Apps Script）：
+
+1. 貼上 `apps-script/Expense.gs`
+2. 指令碼屬性：`PORTAL_PIN`（與盤點相同）、`FOLDER_ID` = `1DGg3lDdvzgHKKxpUCCqE81wM4CGnVIIy`
+3. 執行一次 `setup`（授權 Drive 與試算表，並建立本月分頁）
+4. 部署 → 網頁應用程式（執行身分：我／存取權：任何人），網址填入 `EXPENSE_API_URL`
+
+月初核銷：開上月分頁 → 對照實體發票勾「已核銷」、填付款日 → 依總覽「已核銷」金額付款。
+
+新增櫃位時，`Expense.gs` 的 `EXP_STORES` 也要一起加；既有月分頁需手動補區塊（A 欄店名＋下一列欄名），新月份會自動建立。
