@@ -7,7 +7,7 @@
  *   count   庫存盤點（早班）→ 效期、櫃位、倉庫　＋ 標題列「盤點日期／盤點人／更新」
  *   arrival 當日進貨（到貨）→ 進(櫃)、進(倉)　＋ 標題列「進貨日期／收貨人／更新」
  * Bender 第 11–14 列以 SUMIFS 讀取 J 欄合計（櫃位＋倉庫）。
- * 每次送出追加明細至 retail_log。
+ * 每次送出追加明細至 retail_log（N 欄「送出ID」＝毫秒時間戳，供櫃位庫存核對分辨同一分鐘的重送）。
  * 庫存盤點送出後，另把各品項合計寫入當週分頁（如 1123-1129）送出當天的欄位區塊（見 writeCalendar_）。
  *
  * 更新程式後：部署 → 管理部署作業 → 編輯（鉛筆）→ 版本：新版本 → 部署（網址不變）
@@ -121,6 +121,8 @@ function save_(body) {
   (body.lines || []).forEach(function (l) { input[[l.series, l.product, l.tier || ''].join('|')] = l; });
 
   const now = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd HH:mm');
+  // 送出 ID（毫秒）：同一分鐘重複送出時，櫃位庫存核對以最大 ID（最後一次）為準，避免加總成 2 倍
+  const sid = String(Date.now());
   const label = mode === 'count' ? '庫存盤點' : '當日進貨';
   const log = [];
 
@@ -130,12 +132,12 @@ function save_(body) {
       r[C.expiry - 1] = l.expiry ? String(l.expiry) : '';
       r[C.shelf - 1] = num_(l.shelf);
       r[C.wh - 1] = num_(l.wh);
-      log.push([now, label, body.date, body.store, body.staff, r[0], r[1], r[2], r[3], '', '', r[6], r[7]]);
+      log.push([now, label, body.date, body.store, body.staff, r[0], r[1], r[2], r[3], '', '', r[6], r[7], sid]);
     } else {
       if (l.expiry) r[C.expiry - 1] = String(l.expiry);   // 進貨只補效期，不清除盤點效期
       r[C.inShelf - 1] = num_(l.inShelf);
       r[C.inWh - 1] = num_(l.inWh);
-      if (r[4] !== '' || r[5] !== '') log.push([now, label, body.date, body.store, body.staff, r[0], r[1], r[2], r[3], r[4], r[5], '', '']);
+      if (r[4] !== '' || r[5] !== '') log.push([now, label, body.date, body.store, body.staff, r[0], r[1], r[2], r[3], r[4], r[5], '', '', sid]);
     }
   });
 
@@ -151,7 +153,7 @@ function save_(body) {
   let lg = ss.getSheetByName(SHEET_LOG);
   if (!lg) lg = ss.insertSheet(SHEET_LOG);
   if (lg.getLastRow() === 0) {
-    lg.appendRow(['送出時間', '類型', '日期', '櫃位', '姓名', '系列', '商品', '效期別', '效期', '進(櫃)', '進(倉)', '櫃位', '倉庫']);
+    lg.appendRow(['送出時間', '類型', '日期', '櫃位', '姓名', '系列', '商品', '效期別', '效期', '進(櫃)', '進(倉)', '櫃位', '倉庫', '送出ID']);
     lg.setFrozenRows(1);
   }
   if (log.length) lg.getRange(lg.getLastRow() + 1, 1, log.length, log[0].length).setNumberFormat('@').setValues(log);
