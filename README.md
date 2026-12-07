@@ -31,6 +31,13 @@
 4. 將網址填入 `config.js` 的 `API_URL`
 5. GitHub repo → Settings → Pages → Branch: `main` / root
 
+## 週分頁自動建立
+
+- 每天 21:00（台北）排程 `ensureWeekSheets`：今天與明天所在的週分頁不存在就從 `template` 複製，命名 `MMDD-MMDD`（週一～週日），放在 template 後面，第 1 列各日填入日期。週日晚上即建好下週。
+- 早班盤點寫入週分頁時若分頁不存在，也會當場建立。
+- 已存在的分頁不會被修改。
+- 安裝排程：Apps Script 編輯器執行一次 `installWeekSheetTrigger`（會先移除舊的同名排程），並重新部署新版本。
+
 ## Bender 對應
 
 `Bender!D11:I14` 以 `SUMIFS` 依「系列＋商品」加總 `[retail]` J 欄（合計），全食飲舊＋新合併計算。
