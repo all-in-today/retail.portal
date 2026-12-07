@@ -201,7 +201,7 @@ function weekSheet_(ss, date) {
     const a = Number(m[1]), b = Number(m[2]);
     return a <= b ? (md >= a && md <= b) : (md >= a || md <= b);   // 跨年週（如 1228-0103）
   });
-  if (!hits.length) throw new Error('找不到包含 ' + Utilities.formatDate(date, 'Asia/Taipei', 'MM/dd') + ' 的週分頁（名稱格式 MMDD-MMDD）');
+  if (!hits.length) return createWeekSheet_(ss, date);   // 還沒建立就從 template 複製
   return hits[0];
 }
 
@@ -342,4 +342,95 @@ function backfillToday() {
     const rows = sh.getRange(b.firstRow, C.series, b.n, C.wh).getValues();
     console.log(store + '：' + JSON.stringify(writeCalendar_(ss, store, rows, new Date())));
   });
+}
+
+/* ───────────── 週分頁自動建立（2026-12-07） ─────────────
+ * 從 template 分頁複製出 MMDD-MMDD（週一～週日），放在 template 後面（最新一週在最前面），
+ * 並在第 1 列各日區塊起點欄（星期欄 − 1）填入日期序號（template 已設 m/d 格式）。
+ * 兩個入口：
+ *   1. 每日排程 ensureWeekSheets（installWeekSheetTrigger 安裝，每天 21:00 台北）：
+ *      確保「今天」與「明天」所在的週分頁都存在 → 週日晚上就會建好下週。
+ *   2. 早班盤點寫入週分頁時找不到分頁（weekSheet_），直接建立，不再失敗。
+ * 已存在的分頁一律不動。
+ */
+const SHEET_TEMPLATE = 'template';
+
+/** 台北時間的年月日 → {y, m, d, w}（w：0=日 … 6=六） */
+function tpeYmd_(date) {
+  const s = Utilities.formatDate(date, 'Asia/Taipei', 'yyyy-MM-dd-u').split('-').map(Number);
+  return { y: s[0], m: s[1], d: s[2], w: s[3] % 7 };
+}
+
+/** 包含 date 的那一週：週一的 UTC 午夜毫秒值 */
+function weekMondayUtc_(date) {
+  const t = tpeYmd_(date);
+  const back = (t.w + 6) % 7;                          // 週一 0、週日 6
+  return Date.UTC(t.y, t.m - 1, t.d) - back * 86400000;
+}
+
+function mmdd_(utcMs) {
+  const d = new Date(utcMs);
+  return ('0' + (d.getUTCMonth() + 1)).slice(-2) + ('0' + d.getUTCDate()).slice(-2);
+}
+
+/** 週分頁名稱，如 1207-1213 */
+function weekSheetName_(date) {
+  const mon = weekMondayUtc_(date);
+  return mmdd_(mon) + '-' + mmdd_(mon + 6 * 86400000);
+}
+
+/** 試算表日期序號（1899-12-30 起算） */
+function serial_(utcMs) { return Math.round(utcMs / 86400000) + 25569; }
+
+/**
+ * 第 1 列各星期的日期格（純運算，可在 Node 測試）。
+ * row1：第 1 列的值（0-based），mondayUtc：該週週一。回傳 [{c, v}]（0-based 欄、日期序號）。
+ */
+function weekDateCells_(row1, mondayUtc) {
+  const out = [];
+  for (let c = 1; c < row1.length; c++) {
+    const w = WEEKDAY.indexOf(norm_(row1[c]));
+    if (w < 0) continue;
+    const offset = (w + 6) % 7;                         // 距週一幾天
+    out.push({ c: c - 1, v: serial_(mondayUtc + offset * 86400000) });
+  }
+  return out;
+}
+
+function createWeekSheet_(ss, date) {
+  const name = weekSheetName_(date);
+  const existing = ss.getSheetByName(name);
+  if (existing) return existing;
+  const tpl = ss.getSheetByName(SHEET_TEMPLATE);
+  if (!tpl) throw new Error('找不到「' + SHEET_TEMPLATE + '」分頁，無法建立週分頁 ' + name);
+
+  const sh = ss.insertSheet(name, tpl.getIndex(), { template: tpl });   // getIndex 為 1-based → 插在 template 後面
+  const row1 = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
+  weekDateCells_(row1, weekMondayUtc_(date)).forEach(function (x) {
+    sh.getRange(1, x.c + 1).setValue(x.v);
+  });
+  console.log('已建立週分頁 ' + name);
+  return sh;
+}
+
+/** 每日排程：確保今天與明天所在的週分頁存在 */
+function ensureWeekSheets() {
+  const ss = SpreadsheetApp.getActive();
+  const lock = LockService.getDocumentLock();
+  lock.waitLock(20000);
+  try {
+    const now = new Date();
+    [now, new Date(now.getTime() + 86400000)].forEach(function (d) { weekSheet_(ss, d); });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** 在 Apps Script 編輯器手動執行一次：安裝每日 21:00 的排程（重複執行不會重複安裝） */
+function installWeekSheetTrigger() {
+  ScriptApp.getProjectTriggers()
+    .filter(function (t) { return t.getHandlerFunction() === 'ensureWeekSheets'; })
+    .forEach(function (t) { ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('ensureWeekSheets').timeBased().everyDays(1).atHour(21).inTimezone('Asia/Taipei').create();
+  ensureWeekSheets();
 }
