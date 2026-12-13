@@ -172,11 +172,11 @@ function save_(body) {
 }
 
 /* ───────────── 週分頁（補貨行事曆）自動填入 ─────────────
- * 分頁名稱 MMDD-MMDD（如 1123-1129）。第 1 列每個日區塊有星期（一～六），
+ * 分頁名稱 MMDD-MMDD（如 1123-1129）。第 1 列每個日區塊有星期（一～日），
  * 區塊起點 = 星期欄 − 1：起點欄為櫃位／區塊名稱，+1 系列，+2 效期列標籤，+3 起為品項欄。
  * 品項欄依表頭字母對應（全食飲在櫃位列：S R A B；其他系列在系列列上一列：P E U R B）。
  * 寫入值 = 櫃位＋倉庫（大安分「倉庫」「店面」列：倉庫＝倉庫、店面＝櫃位）。
- * 以 portal 為準，覆蓋既有數字；portal 空白就清空該格。週日沒有區塊，不寫入。
+ * 以 portal 為準，覆蓋既有數字；portal 空白就清空該格。週日區塊（2026-12 起週分頁含週日）同樣寫入。
  */
 // 週分頁標籤比對前會移除空白（norm_），city super 儲存格為「city\nsuper」
 const CAL_STORE = { '信義': '新光A4', '天母': '大葉', '竹北': '竹北', '中港': '台中', '大安': '大安', 'CS復興': 'citysuper' };
@@ -230,7 +230,6 @@ function sum_() {
 function calendarCells_(grid, rows, store, weekday) {
   const label = CAL_STORE[store];
   if (!label) throw new Error('週分頁沒有對應櫃位：' + store);
-  if (weekday === 0) return { skipped: '週日沒有日區塊', cells: [] };
 
   const top = grid[0] || [];
   let wcol = -1;
