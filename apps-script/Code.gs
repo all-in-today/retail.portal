@@ -187,6 +187,8 @@ const CAL_CODE = {
   '全方麵': { P: '南瓜', E: '毛豆' },
   '全食圈': { P: '南瓜', U: '紫心甘薯' }
 };
+// 系列第一列的效期列標籤若屬於這些，就不是庫存列（庫存列標籤可為空白、「當日庫存」、「倉庫」等，2026-12-21）
+const CAL_NOT_STOCK = /補貨|出庫|安排|店面/;
 const WEEKDAY = ['日', '一', '二', '三', '四', '五', '六'];
 
 function norm_(v) { return String(v === null || v === undefined ? '' : v).replace(/\s+/g, ''); }
@@ -250,6 +252,7 @@ function calendarCells_(grid, rows, store, weekday) {
   const pm = portalMap_(rows);
   const daan = store === '大安';
   const cells = [];
+  const missing = [];   // 週分頁有這個系列、卻沒有寫入任何格 → 格式可能改過
 
   // 各系列起始列
   const seriesRow = {};
@@ -275,7 +278,8 @@ function calendarCells_(grid, rows, store, weekday) {
       .filter(function (x) { return x !== undefined && x > sr; })
       .reduce(function (a, b) { return Math.min(a, b); }, r1);
     const cols = codeCols(series === '全食飲' ? r0 : sr - 1, series);
-    if (!cols.length) return;
+    if (!cols.length) { missing.push(series); return; }
+    const before = cells.length;
 
     for (let r = sr; r < end; r++) {
       const tier = norm_(at(r, cTier));
@@ -292,16 +296,17 @@ function calendarCells_(grid, rows, store, weekday) {
           else if (daan && tier === '店面') v = sum_(pOld.shelf, pNew.shelf);
           else return;
         } else {
-          if (r === sr && (tier === '' || tier === '·' || tier === '倉庫')) v = daan ? sum_(p.wh) : sum_(p.shelf, p.wh);
+          if (r === sr && !CAL_NOT_STOCK.test(tier)) v = daan ? sum_(p.wh) : sum_(p.shelf, p.wh);
           else if (daan && r === sr + 1 && tier === '店面') v = sum_(p.shelf);
           else return;
         }
         cells.push({ r: r, c: k.c, v: v });
       });
     }
+    if (cells.length === before) missing.push(series);
   });
   if (!cells.length) throw new Error('「' + label + '」區塊沒有可寫入的欄位');
-  return { cells: cells };
+  return { cells: cells, missing: missing };
 }
 
 function writeCalendar_(ss, store, rows, now) {
@@ -326,7 +331,12 @@ function writeCalendar_(ss, store, rows, now) {
       i = j + 1;
     }
   });
-  return { sheet: sh.getName(), weekday: WEEKDAY[weekday], cells: res.cells.length };
+  const out = { sheet: sh.getName(), weekday: WEEKDAY[weekday], cells: res.cells.length };
+  if (res.missing.length) {
+    out.missing = res.missing;
+    console.error('writeCalendar_ ' + store + '：找不到庫存列，未寫入 ' + res.missing.join('、'));
+  }
+  return out;
 }
 
 /** 手動測試用：在 Apps Script 編輯器執行，把 [retail] 目前各店資料寫入今天的區塊 */
