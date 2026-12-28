@@ -8,7 +8,7 @@
 |---|---|
 | 前端 | `index.html`（GitHub Pages 靜態頁，手機優先） |
 | API | `apps-script/Code.gs`（綁定試算表的 Apps Script 網頁應用程式） |
-| 資料 | `[retail]` 六店區塊（信義／天母／竹北／中港／大安／CS復興；CS復興 2026-12-28 配合結束，portal 已移除入口）、`retail_log` 送出明細 |
+| 資料 | `[retail]` 五店區塊（信義／天母／竹北／中港／大安）、`retail_log` 送出明細 |
 
 ## 盤點邏輯
 
@@ -58,9 +58,10 @@
 | 竹北 | 竹北 | 竹北 | L13 |
 | 中港 | 中港 | 台中 | L14 |
 | 大安 | 大安 | 大安 | L15 |
-| CS復興 | CS復興（第 131 列起） | city super | L16 |
 
 新增櫃位：`[retail]` 複製區塊（A 欄店名＋下一列「系列」）→ `Code.gs` 的 `STORES`、`CAL_STORE` → `index.html` 的 `STORES` → Bender L/M 欄上傳狀態 → 重新部署 Apps Script。
+
+已結束櫃位：CS復興（city super 復興臨時櫃，2026-12-01～2026-12-28），2027-01 起移除 portal 與 Apps Script 設定；2026-12 資料保留於試算表。
 
 ## 櫃位代墊發票（2026-12-01）
 

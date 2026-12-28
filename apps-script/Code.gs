@@ -16,7 +16,7 @@
 
 const SHEET_RETAIL = '[retail]';
 const SHEET_LOG = 'retail_log';
-const STORES = ['信義', '天母', '竹北', '中港', '大安', 'CS復興'];   // CS復興：city super 復興臨時櫃（2026-12-01）
+const STORES = ['信義', '天母', '竹北', '中港', '大安'];   // CS復興（city super 復興臨時櫃）2026-12 結束，2027-01 移除
 // 欄位（1-based）
 const C = { series: 1, product: 2, tier: 3, expiry: 4, inShelf: 5, inWh: 6, shelf: 7, wh: 8, min: 9, total: 10 };
 // 標題列欄位
@@ -178,8 +178,7 @@ function save_(body) {
  * 寫入值 = 櫃位＋倉庫（大安分「倉庫」「店面」列：倉庫＝倉庫、店面＝櫃位）。
  * 以 portal 為準，覆蓋既有數字；portal 空白就清空該格。週日區塊（2026-12 起週分頁含週日）同樣寫入。
  */
-// 週分頁標籤比對前會移除空白（norm_），city super 儲存格為「city\nsuper」
-const CAL_STORE = { '信義': '新光A4', '天母': '大葉', '竹北': '竹北', '中港': '台中', '大安': '大安', 'CS復興': 'citysuper' };
+const CAL_STORE = { '信義': '新光A4', '天母': '大葉', '竹北': '竹北', '中港': '台中', '大安': '大安' };
 const CAL_SERIES = ['全食飲', '小全頭', '全方麵', '全食圈'];
 const CAL_CODE = {
   '全食飲': { S: '銀耳黃豆', R: '紅棗核桃', A: '杏仁糙米', B: '黑五次方' },
