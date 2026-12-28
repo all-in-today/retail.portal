@@ -8,7 +8,7 @@
 |---|---|
 | 前端 | `index.html`（GitHub Pages 靜態頁，手機優先） |
 | API | `apps-script/Code.gs`（綁定試算表的 Apps Script 網頁應用程式） |
-| 資料 | `[retail]` 六店區塊（信義／天母／竹北／中港／大安／CS復興）、`retail_log` 送出明細 |
+| 資料 | `[retail]` 六店區塊（信義／天母／竹北／中港／大安／CS復興；CS復興 2026-12-28 配合結束，portal 已移除入口）、`retail_log` 送出明細 |
 
 ## 盤點邏輯
 

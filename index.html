@@ -124,7 +124,7 @@ input[type=date]::-webkit-calendar-picker-indicator{opacity:.5}
     <div id="msg"></div>
     <section class="card">
       <div class="label">櫃位</div>
-      <div class="seg seg6" id="stores"></div>
+      <div class="seg" id="stores"></div>
       <div class="modes">
         <button class="mode" data-m="count"><b>庫存盤點</b><span>早班盤點櫃位與倉庫庫存</span></button>
         <button class="mode" data-m="expense"><b>代墊發票</b><span>拍照上傳代墊的發票</span></button>
@@ -165,7 +165,7 @@ input[type=date]::-webkit-calendar-picker-indicator{opacity:.5}
 (function(){
 const API=(window.PORTAL_CONFIG||{}).API_URL||'';
 const EXP_API=(window.PORTAL_CONFIG||{}).EXPENSE_API_URL||'';
-const STORES=['信義','天母','竹北','中港','大安','CS復興'];
+const STORES=['信義','天母','竹北','中港','大安'];
 // 已下架品項：不顯示於盤點（試算表列保留，送出時以空白計）
 const HIDDEN=['小全頭|黃豆'];
 const MODE={
